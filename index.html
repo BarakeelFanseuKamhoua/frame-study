@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://raw.githubusercontent.com https://*.trycloudflare.com">
+<title>Frame Study · Research invitation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f4ed;color:#28233e;font:17px/1.55 system-ui;display:grid;place-items:center;min-height:96vh}main{max-width:34rem;padding:2rem}svg{width:80px;display:block;margin-bottom:2rem}small{font-size:.76rem;font-weight:700;letter-spacing:.135em;color:#794559}h1{font-size:clamp(2.2rem,8vw,3.5rem);line-height:1.05;letter-spacing:-.045em;margin:.6rem 0}p{min-height:4.6em}button{font:inherit;border:0;border-radius:9px;background:#382c56;color:white;padding:.66rem 1.4rem;cursor:pointer}
+</style></head>
+<body><main>
+<svg viewBox="0 0 108 78" aria-hidden="true"><rect width="108" height="78" rx="10" fill="#f2aa85"/><circle cx="76" cy="24" r="13" fill="#fff1c6"/><path d="M0 54L32 19 95 70 4 71Z" fill="#a66278"/><path d="M0 60L44 46 65 58 108 33V68Q108 78 98 78H10Q0 78 0 68Z" fill="#372957"/></svg>
+<small>FILM &amp; LANGUAGE RESEARCH</small><h1>Frame Study</h1>
+<p id="status" role="status">Connecting to the study computer…</p>
+<button id="retry" hidden>Try again</button>
+<noscript>Open your invitation in a browser with JavaScript enabled.</noscript>
+</main>
+<script>
+'use strict';
+const statusText=document.getElementById('status'),retry=document.getElementById('retry');
+const fragment=location.hash.slice(1);
+const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function get(url) {
+  const c=new AbortController(),id=setTimeout(()=>c.abort(),12000);
+  try {
+    const r=await fetch(url+'?t='+Date.now(),{signal:c.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',redirect:'error'});
+    if(!r.ok)throw Error();
+    return await r.text();
+  }finally{clearTimeout(id)}
+}
+async function resolveRoute(file,key) {
+  const data=JSON.parse(await get(file));
+  const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(data.iv)},key,bytes(data.body));
+  const url=new TextDecoder().decode(clear);
+  if(!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/s\/[A-Za-z0-9_-]{20,80}$/.test(url))throw Error();
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(url));
+  const expected=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+  if(await get(new URL(url).origin+'/study-ready')!==expected)throw Error();
+  return url;
+}
+let timer;
+async function connect(){
+ clearTimeout(timer);retry.hidden=true;
+ if(!/^[a-zA-Z0-9_-]{43}$/.test(fragment)){
+  statusText.textContent='Scan the invitation QR code or use the complete link from the organizer, including the part after the # sign.';return;
+ }
+ statusText.textContent='Connecting to the study computer…';
+ try {
+  const key=await crypto.subtle.importKey('raw',bytes(fragment),'AES-GCM',false,['decrypt']);
+  const target=await resolveRoute('route.json',key).catch(()=>resolveRoute('https://raw.githubusercontent.com/BarakeelFanseuKamhoua/frame-study/main/route.json',key));
+  location.replace(target);
+ }catch{
+  statusText.textContent='The study is temporarily unavailable. We’ll try again in 20 seconds. You can also use this same invitation later.';
+  retry.hidden=false;timer=setTimeout(connect,20000);
+ }
+}
+retry.onclick=connect;connect();
+</script></body></html>
